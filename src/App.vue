@@ -9,12 +9,15 @@
         v-model="lookupCustomerId"
         selection-type="lookup"
         label="Customer Lookup"
+        :show-search-icon="true"
         :options="customers"
         value-key="id"
         display-key="name"
+        :clearable="true"
         :secondary-key="['email', 'city', 'status']"
         :search-keys="[]"
         sort-key="name"
+        :custom-error="'Please select a record'"
         sort-direction="asc"
         option-icon="icon-buildings-alt-regular"
         :status-options="statusOptions"
@@ -24,6 +27,7 @@
         :show-card="true"
         :card-fields="customerCardFields"
         :card-columns="3"
+        :show-info-icon="true"
         @select="log('Lookup selected', $event)"
       />
 
@@ -45,10 +49,11 @@
         option-icon="icon-user-alt-regular"
         :status-options="statusOptions"
         status-key="status"
+        :clearable="true"
         :show-card="true"
         :card-fields="customerCardFields"
         :card-columns="2"
-        :custom-error="customError"
+        :custom-error="'Please select a valid record data'"
         required
         @select="handleSelect"
       />
@@ -61,6 +66,7 @@
         v-model="externalLookupId"
         selection-type="lookup"
         label="External Customer Lookup"
+        :clearable="true"
         :options="customers_r"
         value-key="customer.id"
         display-key="customer.personal.name"
@@ -90,7 +96,10 @@
         selection-type="dropdown"
         label="External Customers search"
         :search-enabled="true"
+        :show-search-icon="true"
+        :clearable="true"
         :options="customers_r"
+        :sort-key="name"
         option-icon="icon-user-alt-regular"
         value-key="customer.id"
         display-key="customer.personal.name"
@@ -112,6 +121,7 @@
         v-model="normalDropdownId"
         selection-type="dropdown"
         label="Choose Customer"
+        :clearable="true"
         :search-enabled="false"
         :options="customers"
         value-key="id"
@@ -134,6 +144,7 @@
         selection-type="dropdown"
         label="Contacts Dropdown"
         :search-enabled="true"
+        :clearable="true"
         :options="contacts"
         value-key="id"
         display-key="name"
@@ -155,6 +166,7 @@
         selection-type="lookup"
         label="Nested Customer Lookup"
         :options="nestedCustomers"
+        :clearable="true"
         value-key="customer.id"
         display-key="customer.personal.name"
         :secondary-key="[
@@ -182,6 +194,7 @@
         v-model="nestedAccountLookupId"
         selection-type="lookup"
         label="Nested Account Lookup"
+        :clearable="true"
         :options="nestedCustomers"
         value-key="customer.id"
         display-key="customer.personal.name"
@@ -210,7 +223,10 @@
         v-model="selectedCountryId"
         selection-type="lookup"
         label="Select Country"
+        :search-enabled="true"
+        :show-search-icon="true"
         :options="countries"
+        :clearable="true"
         value-key="id"
         display-key="name"
         @select="resetCountryChildren"
@@ -221,6 +237,9 @@
         selection-type="lookup"
         label="Select State"
         :options="states"
+        :search-enabled="true"
+        :show-search-icon="true"
+        :clearable="true"
         value-key="id"
         display-key="name"
         :dependency="{
@@ -235,6 +254,9 @@
         selection-type="lookup"
         label="Select City"
         :options="cities"
+        :search-enabled="true"
+        :show-search-icon="true"
+        :clearable="true"
         value-key="id"
         display-key="name"
         :dependency="{
@@ -252,6 +274,9 @@
         selection-type="lookup"
         label="Select Organization"
         :options="organizations"
+        :search-enabled="true"
+        :show-search-icon="true"
+        :clearable="true"
         value-key="id"
         display-key="name"
         @select="resetOrganizationChildren"
@@ -262,6 +287,9 @@
         selection-type="lookup"
         label="Select Department"
         :options="departments"
+        :search-enabled="true"
+        :show-search-icon="true"
+        :clearable="true"
         value-key="id"
         display-key="name"
         :dependency="{
@@ -276,6 +304,9 @@
         selection-type="lookup"
         label="Select Employee"
         :options="employees"
+        :search-enabled="true"
+        :show-search-icon="true"
+        :clearable="true"
         value-key="id"
         display-key="name"
         :dependencies="[
@@ -298,6 +329,9 @@
         v-model="selectedProjectId"
         selection-type="lookup"
         label="Select Project"
+        :search-enabled="true"
+        :show-search-icon="true"
+        :clearable="true"
         :options="projects"
         value-key="id"
         display-key="name"
@@ -381,6 +415,7 @@
         v-model="selectedCustomerId"
         selection-type="dropdown"
         :options="customersd"
+        :clearable="true"
         option-icon="icon-user-alt-regular"
         :show-card="true"
         :card-fields="cardfields"
@@ -403,6 +438,7 @@
         selection-type="lookup"
         label="Search Courses"
         api-url="http://localhost:5000/api/courses"
+        :clearable="true"
         :api-enabled="true"
         value-key="_id"
         display-key="title"
@@ -503,30 +539,33 @@
       <h3>17. API-based User Lookup with Dynamic Record Creation</h3>
 
       <hlxlookup
-        v-model="selectedUserId"
-        selection-type="lookup"
-        label="Search Users"
-        api-url="http://localhost:5000/api/users"
-        :api-enabled="true"
-        api-response-key="users"
-        display-key="name"
-        value-key="_id"
-        :options="[]"
-        :search-keys="['name']"
-        :show-card="true"
-        :card-fields="[
-          { key: 'name', label: 'Name' },
-          { key: 'email', label: 'Email' },
-          { key: 'role', label: 'Role' },
-          { key: 'isActive', label: 'Active' },
-          { key: 'addedDate', label: 'Added Date' }
-        ]"
-        :create-enabled="true"
-        create-api-url="http://localhost:5000/api/users"
-        create-response-key="data"
-        :create-fields="createUserFields"
-        @created="handleUserCreated"
-      />
+  v-model="selectedUserId"
+  selection-type="lookup"
+  label="Search Users"
+  api-url="http://localhost:5000/api/users"
+  :api-enabled="true"
+  api-response-key="users"
+  display-key="name"
+  value-key="_id"
+  :options="[]"
+  :search-keys="['name', 'email']"
+  :show-card="true"
+  :card-fields="[
+    { key: 'name', label: 'Name' },
+    { key: 'email', label: 'Email' },
+    { key: 'role', label: 'Role' },
+    { key: 'isActive', label: 'Enabled', format: 'status' },
+    { key: 'addedDate', label: 'Added Date' }
+  ]"
+  :create-enabled="true"
+  :create-fields="createUserFields"
+  :create-default-values="createUserDefaultValues"
+  create-api-url="http://localhost:5000/api/users"
+  create-response-key="data"
+  :status-options="statusOptions"
+  status-key="isActive"
+  @created="handleUserCreated"
+/>
     </section>
 
   </div>
@@ -552,50 +591,24 @@ export default {
       selectedUserId: null,
 
       createUserFields: [
-        {
-          key: "name",
-          label: "Name",
-          type: "text",
-          required: true,
-          placeholder: "Enter user name"
-        },
-        {
-          key: "email",
-          label: "Email",
-          type: "email",
-          required: true,
-          placeholder: "Enter email address"
-        },
-        {
-          key: "role",
-          label: "Role",
-          type: "select",
-          required: true,
-          placeholder: "Select role",
-          options: [
-            { label: "Admin", value: "admin" },
-            { label: "student", value: "student" },
-            { label: "instructor", value: "instructor" }
-          ]
-        },
-        {
-          key: "isActive",
-          label: "Active Status",
-          type: "select",
-          required: false,
-          placeholder: "Select status",
-          options: [
-            { label: "Active", value: true },
-            { label: "Inactive", value: false }
-          ]
-        },
-        {
-          key: "addedDate",
-          label: "Added Date",
-          type: "date",
-          required: false
-        }
-      ],
+  {
+    key: "name",
+    label: "Name",
+    type: "text",
+    required: true
+  },
+  {
+    key: "email",
+    label: "Email Address",
+    type: "email",
+    required: true
+  }
+],
+createUserDefaultValues: {
+  role: "Student",
+  isActive: true,
+  addedDate: "auto"
+},
 
       lookupCustomerId: null,
       multipleSecondaryId: null,
@@ -641,7 +654,9 @@ export default {
           city: "Coimbatore",
           status: "Active",
           age: 23,
-          amount: 15000
+          amount: 15000,
+          website:"BAC Technologies",
+          link:"https://stackoverflow.com/questions"
         },
         {
           id: 102,
@@ -650,7 +665,9 @@ export default {
           city: "Chennai",
           status: "Active",
           age: 25,
-          amount: 20000
+          amount: 20000,
+          website:"ABC Solutions",
+          link:"https://stackoverflow.com/questions"
         },
         {
           id: 103,
@@ -659,7 +676,9 @@ export default {
           city: "Madurai",
           status: "Inactive",
           age: 24,
-          amount: 18000
+          amount: 18000,
+          website:"XYZ Technologies",
+          link:"https://stackoverflow.com/questions"
         }
       ],
 
@@ -668,32 +687,35 @@ export default {
       statusOptions: [
         {
           name: "Active",
-          value: "Active",
-          color: "#16A34A",
-          backgroundColor: "#DCFCE7",
-          textColor: "#166534"
+          value: "Active" || true ,
+          color: "#16A34A"
+          
         },
         {
           name: "Inactive",
-          value: "Inactive",
-          color: "#DC2626",
-          backgroundColor: "#FEE2E2",
-          textColor: "#991B1B"
+          value: "Inactive" || false,
+          color: "#DC2626"
         },
         {
           name: "Pending",
           value: "Pending",
-          color: "#D97706",
-          backgroundColor: "#FEF3C7",
-          textColor: "#92400E"
+          color: "#D97706"
         },
         {
           name: "Draft",
           value: "Draft",
-          color: "#2563EB",
-          backgroundColor: "#DBEAFE",
-          textColor: "#1E40AF"
-        }
+          color: "#2563EB"
+        },
+        {
+        name: "True",
+        value: true,
+        color: "#16A34A"
+      },
+      {
+        name: "False",
+        value: false,
+        color: "#DC2626"
+      }
       ],
 
       courseCardFields: [
@@ -722,16 +744,16 @@ export default {
           city: "Coimbatore"
         },
         {
-          id: 103,
+          id: 104,
           name: "Niranj",
           city: "Cbe"
         },
         {
-          id: 104,
+          id: 105,
           name: "jo"
         },
         {
-          id: 105,
+          id: 106,
           name: "Srinivas"
         }
       ],
@@ -881,7 +903,8 @@ export default {
           format: "currency",
           currency: "CAD",
           locale: "en-CA"
-        }
+        },
+        { key: "website", label: "URL", format: "link", hrefKey: "link" }
       ],
 
       nestedCustomerCardFields: [
@@ -1056,7 +1079,7 @@ export default {
 
     validateCustomer() {
       if (!this.multipleSecondaryId) {
-        this.customError = "Please select a customer";
+        this.customError = "Please select a record";
         return false;
       }
 
@@ -1184,7 +1207,8 @@ export default {
           city: "Coimbatore",
           status: "Active",
           age: 23,
-          amount: 15000
+          amount: 15000,
+          link:"https://stackoverflow.com/questions"
         },
         {
           id: 102,
@@ -1193,7 +1217,8 @@ export default {
           city: "Chennai",
           status: "Active",
           age: 25,
-          amount: 20000
+          amount: 20000,
+          link:"https://stackoverflow.com/questions"
         },
         {
           id: 103,
@@ -1202,7 +1227,8 @@ export default {
           city: "Madurai",
           status: "Inactive",
           age: 24,
-          amount: 18000
+          amount: 18000,
+          link:"https://stackoverflow.com/questions"
         }
       ];
 

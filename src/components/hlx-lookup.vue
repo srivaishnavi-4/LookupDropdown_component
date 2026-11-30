@@ -3,6 +3,8 @@
   <div class="hlx-select">
 
     <!-- Selection Field -->
+    <div class="selection-field-anchor">
+      <div class="input-wrapper">
     <div
       class="selection-field"
       :class="{
@@ -11,6 +13,8 @@
         focused: isFocused,
         readonly: readonly,
         'has-value': hasFieldContent,
+        'has-search-icon':
+          searchEnabled && !isFocused && !hasFieldContent,
         'non-search-dropdown':
           selectionType === 'dropdown' && !searchEnabled
       }"
@@ -31,12 +35,12 @@
       </label>
 
    
-<!-- Search Icon -->
-<i
-v-if="searchEnabled"
-  class="icon-search-regular field-icon"
-  aria-hidden="true"
-></i>
+        <!-- Search Icon -->
+        <i
+        v-if="searchEnabled && !isFocused && !hasFieldContent"
+          class="icon-search-regular field-icon"
+          aria-hidden="true"
+        ></i>
 
       <!-- Input -->
       <input
@@ -53,56 +57,61 @@ v-if="searchEnabled"
         @focus="handleFocus"
         @blur="handleBlur"
         @keydown.tab="handleTab"
+        @keydown.space.prevent="openList"
         @keydown.down.prevent="moveDown"
         @keydown.up.prevent="moveUp"
         @keydown.enter.prevent="selectHighlighted"
         @keydown.esc="closeList"
       />
+      
 
             <!-- Clear Icon -->
-<i
-  v-if="
-    selectedRecord &&
-    clearable &&
-    !isDisabled &&
-    !readonly &&
-    !(selectionType === 'dropdown' && !searchEnabled)
-  "
-  class="icon-times-circle-regular action-icon clear-icon"
-  aria-hidden="true"
-  @click.stop="clearSelection"
-></i>
+        <i
+          v-if="
+            selectedRecord &&
+            clearable &&
+            !isDisabled &&
+            !readonly &&
+            !(selectionType === 'dropdown' && !searchEnabled)
+          "
+          class="icon-times-circle-regular action-icon clear-icon"
+          aria-hidden="true"
+          @click.stop="clearSelection"
+        ></i>
 
       <!-- Dropdown Icon -->
-<i
-  v-if="selectionType === 'dropdown'"
-  :class="{ rotated: isOpen }"
-  class="icon-angle-down-filled action-icon dropdown-arrow"
-  aria-hidden="true"
-  @click.stop="toggleList"
-></i>
+        <i
+          v-if="selectionType === 'dropdown'"
+          :class="{ rotated: isOpen }"
+          class="icon-angle-down-filled action-icon dropdown-arrow"
+          aria-hidden="true"
+          @click.stop="toggleList"
+        ></i>
 
     </div>
-
-    <!-- Validation -->
-    <div v-if="isInvalid" class="error-message">
-      {{ validationMessage }}
-    </div>
+    <span
+    v-if="showInfoIcon"
+    class="info-icon"
+    title="Additional information"
+  >
+    <i class="icon-info-circle-regular"></i>
+  </span>
+  </div>
 
     <!-- Options -->
-   <div
-  v-if="
-    isOpen &&
-    (
-      selectionType === 'dropdown' ||
-      searchText.trim().length > 0 ||
-      isLoading ||
-      apiError
-    )
-  "
-  class="options-container"
-  :style="dropdownStyle"
->
+      <div
+      v-if="
+        isOpen &&
+        (
+          selectionType === 'dropdown' ||
+          hasActiveSearch ||
+          isLoading ||
+          apiError
+        )
+      "
+      class="options-container"
+      :class="{ 'options-above': isOpenAbove }"
+      >
 
       <!-- Loading -->
       <div v-if="isLoading" class="options-loading-state">
@@ -135,7 +144,7 @@ v-if="searchEnabled"
           @click="retryApiOptions"
         >
           <i
-  class="icon-rotate-regular"
+  class="icon-rotate-regular retry-icon"
   aria-hidden="true"
 ></i>
 
@@ -148,7 +157,7 @@ v-if="searchEnabled"
   v-else-if="
     (
       selectionType === 'dropdown' ||
-      searchText.trim().length > 0
+      hasActiveSearch
     ) &&
     filteredOptions.length === 0
   "
@@ -324,16 +333,23 @@ v-if="searchEnabled"
       </template>
 
     </div>
+    </div>
+
+    <!-- Validation -->
+    <div v-if="isInvalid" class="error-message">
+      {{ validationMessage }}
+    </div>
 
     <!-- Selected Record Details Card -->
-    <div
-      v-if="
-        showCard &&
-        selectedRecord &&
-        (cardLoading || cardError || hasVisibleCardData)
-      "
-      class="details-card"
-    >
+   <div
+  v-if="
+    showCard &&
+    selectedRecord &&
+    !isCardHidden &&
+    (cardLoading || cardError || hasVisibleCardData)
+  "
+  class="details-card"
+>
 
       <!-- Loading State -->
       <div v-if="cardLoading" class="card-loading-state">
@@ -355,17 +371,17 @@ v-if="searchEnabled"
 
         <h3>Unable to load data</h3>
 
-        <p>{{ cardErrorMessage }}</p>
+        <p>We couldn't load the details at this time. Please try again</p>
 
         <button
           type="button"
           class="card-retry-button"
           @click="$emit('retry', selectedRecord)"
         >
-          <i
-  class="icon-rotate-regular"
-  aria-hidden="true"
-></i>
+            <i
+              class="icon-rotate-regular retry-icon"
+              aria-hidden="true"
+            ></i>&nbsp;
 
           <span>Retry</span>
         </button>
@@ -408,21 +424,35 @@ v-if="searchEnabled"
         :style="getStatusStyle(statusValue)"
       ></span>
 
-      <span class="status-text">
-        {{ getStatusLabel(statusValue) }}
+      <span >
+        {{ formatCardText(getStatusLabel(statusValue), field) }}
       </span>
     </div>
   </span>
 </span>
 
 
-          <!-- Normal Value -->
-          <span
-            v-else
-            class="detail-value"
-          >
-            {{ formatCardValue(field) }}
-          </span>
+          <!-- Link Value -->
+<a
+  v-else-if="
+  field.format === 'link' &&
+  isValidCardLink(field.href)
+"
+  :href="field.href"
+  class="detail-link"
+  target="_blank"
+  rel="noopener noreferrer"
+>
+  {{ formatCardValue(field) }}
+</a>
+
+<!-- Normal Value -->
+<span
+  v-else
+  class="detail-value"
+>
+  {{ formatCardValue(field) }}
+</span>
 
         </div>
 
@@ -468,76 +498,113 @@ v-if="searchEnabled"
           v-for="field in createFields"
           :key="field.key"
           class="create-field"
+          :data-create-select-key="
+            field.type === 'select' ? field.key : null
+          "
           :class="{
             'create-field-focused':
               createFocusedField === field.key
           }"
+          @focusin="createFocusedField=field.key"
+          @focusout="handleCreateFieldFocusOut($event,field)"
         >
 
           <!-- Select -->
           <template v-if="field.type === 'select'">
+  <label
+    v-if="field.label"
+    class="create-floating-label floated"
+  >
+    {{ field.label }}
+    <span v-if="field.required" class="required">*</span>
+  </label>
 
-            <label
-              class="create-floating-label floated"
-              :class="{
-                'create-label-focused':
-                  createFocusedField === field.key
-              }"
+  <button
+    type="button"
+    class="create-select-trigger"
+    :class="{ 'create-select-placeholder': !hasCreateSelectValue(field) }"
+    :aria-label="field.label || field.placeholder"
+    aria-haspopup="listbox"
+    :aria-expanded="createOpenSelectKey === field.key"
+    @click="toggleCreateOptions(field)"
+    @keydown="handleCreateSelectKeydown($event, field)"
+  >
+    <span>{{ getCreateSelectLabel(field) }}</span>
+    <i
+      class="icon-angle-down-filled create-select-arrow"
+      :class="{ rotated: createOpenSelectKey === field.key }"
+    ></i>
+  </button>
+
+            <div
+              v-if="createOpenSelectKey === field.key"
+              class="create-options-container"
+              :class="{ 'options-above': createSelectOpenAbove }"
+              role="listbox"
+              :aria-label="field.label"
             >
-              {{ field.label }}
-              <span v-if="field.required" class="required">*</span>
-            </label>
-
-            <select
-              v-model="createFormData[field.key]"
-              :required="!!field.required"
-              @focus="createFocusedField = field.key"
-              @blur="createFocusedField = ''"
-            >
-              <option value="" disabled>
-                {{ field.placeholder || `Select ${field.label}` }}
-              </option>
-
-              <option
-                v-for="option in field.options || []"
-                :key="option.value"
-                :value="option.value"
+              <div
+                v-for="(option, index) in field.options || []"
+                :key="`${field.key}-${index}`"
+                class="option-item"
+                :class="{
+                  selected: isCreateOptionSelected(field, option),
+                  highlighted:
+                    createHighlightedOptionIndex === index,
+                  'option-disabled': isCreateOptionDisabled(option)
+                }"
+                role="option"
+                :aria-selected="isCreateOptionSelected(field, option)"
+                :aria-disabled="isCreateOptionDisabled(option)"
+                @mouseenter="createHighlightedOptionIndex = index"
+                @mousedown.prevent
+                @click.stop="selectCreateOption(field, option)"
               >
-                {{ option.label ?? option.name ?? option.value }}
-              </option>
-            </select>
+                <div class="option-title">
+                  {{ option.label ?? option.name ?? option.value }}
+                </div>
+              </div>
+
+              <div
+                v-if="!(field.options || []).length"
+                class="create-option-empty"
+              >
+                No options available
+              </div>
+            </div>
 
           </template>
 
           <!-- Textarea -->
-          <template v-else-if="field.type === 'textarea'">
+        <template v-else-if="field.type === 'textarea'">
 
-            <label
-              class="create-floating-label floated"
-              :class="{
-                'create-label-focused':
-                  createFocusedField === field.key
-              }"
-            >
-              {{ field.label }}
-              <span v-if="field.required" class="required">*</span>
-            </label>
+          <label
+            v-if="field.label"
+            class="create-floating-label floated"
+            :class="{
+              'create-label-focused':
+                createFocusedField === field.key
+            }"
+          >
+            {{ field.label }}
+            <span v-if="field.required" class="required">*</span>
+          </label>
 
-            <textarea
-              v-model="createFormData[field.key]"
-              :required="!!field.required"
-              :placeholder="field.placeholder || ''"
-              rows="3"
-              @focus="createFocusedField = field.key"
-              @blur="createFocusedField = ''"
-            ></textarea>
+          <textarea
+            v-model="createFormData[field.key]"
+            :required="!!field.required"
+            :placeholder="field.label ? '' : (field.placeholder || '')"
+            @focus="createFocusedField = field.key"
+            @blur="createFocusedField = ''"
+          ></textarea>
 
-          </template>
+        </template>
 
           <!-- Normal Input -->
           <template v-else>
 
             <label
+              v-if="field.label"
               class="create-floating-label"
               :class="{
                 floated:
@@ -559,11 +626,7 @@ v-if="searchEnabled"
               v-model="createFormData[field.key]"
               :type="field.type || 'text'"
               :required="!!field.required"
-              :placeholder="
-                createFocusedField === field.key
-                  ? (field.placeholder || '')
-                  : ''
-              "
+              :placeholder="field.label ? '' : (field.placeholder || '')"
               @focus="createFocusedField = field.key"
               @blur="createFocusedField = ''"
             />
@@ -669,6 +732,10 @@ export default {
     },
 
     // Icons
+    showInfoIcon:{
+      type:Boolean,
+      default:false
+    },
 optionIcon: {
   type: String,
   default: ""
@@ -942,18 +1009,14 @@ createResponseKey: {
     return {
 
 isOpen: false,
-    dropdownStyle: {
-      top: "0px",
-      left: "0px",
-      width: "100%",
-      maxHeight: "220px"
-    },
+    isOpenAbove: false,
 
     isFocused: false,
     searchText: "",
+    hasUserEditedSearch: false,
 
     selectedRecord: null,
-
+    isCardHidden: false,
     highlightedIndex: -1,
     localVisibleCount: 0,
     showError: false,
@@ -975,11 +1038,23 @@ isCreateOpen: false,
 createFormData: {},
 createFormError: "",
 createFormLoading: false,
-createFocusedField: ""
+createFocusedField: "",
+createOpenSelectKey: "",
+createSelectOpenAbove: false,
+createHighlightedOptionIndex: -1
     };
   },
 
   computed: {
+    hasActiveSearch() {
+      return (
+        this.searchText.trim().length > 0 &&
+        (
+          this.selectionType !== "lookup" ||
+          this.hasUserEditedSearch
+        )
+      );
+    },
 
     // Determine Whether Field Has a Value
     hasFieldContent() {
@@ -1080,7 +1155,7 @@ createFocusedField: ""
       // Lookup initially shows no records.
       if (
         this.selectionType === "lookup" &&
-        !searchValue
+        !this.hasActiveSearch
       ) {
         return [];
       }
@@ -1176,15 +1251,23 @@ createFocusedField: ""
             field.fallback !== "";
 
           return {
-            ...field,
-            value: hasActualValue
-              ? actualValue
-              : hasFallback
-                ? field.format === "status"
-                  ? [field.fallback]
-                  : field.fallback
-                : null
-          };
+                  ...field,
+
+                  value: hasActualValue
+                    ? actualValue
+                    : hasFallback
+                      ? field.format === "status"
+                        ? [field.fallback]
+                        : field.fallback
+                      : null,
+
+                  href: field.hrefKey
+                    ? this.getFieldValue(
+                        this.selectedRecord,
+                        field.hrefKey
+                      )
+                    : null
+                };
         })
         .filter(field => field.value !== null);
     },
@@ -1205,8 +1288,7 @@ createFocusedField: ""
       return (
         this.error ||
         this.showError ||
-        this.invalidSelection ||
-        Boolean(this.customError.trim())
+        this.invalidSelection 
       );
     },
 
@@ -1218,14 +1300,32 @@ createFocusedField: ""
       return this.customError || this.errorMessage;
     },
 
-    // Input Placeholder
-    inputPlaceholder() {
-      if (this.isFocused && !this.selectedRecord) {
-        return this.placeholder;
-      }
+   inputPlaceholder() {
+  if (
+    (
+      (
+        this.selectionType === "dropdown" &&
+        this.searchEnabled
+      ) ||
+      this.selectionType === "lookup"
+    ) &&
+    this.isOpen &&
+    this.selectedRecord
+  ) {
+    return (
+      this.getFieldValue(
+        this.selectedRecord,
+        this.displayKey
+      ) ?? ""
+    );
+  }
 
-      return "";
-    },
+  if (this.isFocused && !this.selectedRecord) {
+    return this.placeholder;
+  }
+
+  return "";
+},
 
     hasVisibleCardData() {
       return this.visibleCardFields.length > 0;
@@ -1281,6 +1381,7 @@ createFocusedField: ""
         ) {
           this.selectedRecord = null;
           this.searchText = "";
+          this.hasUserEditedSearch = false;
           this.invalidSelection = false;
           return;
         }
@@ -1335,6 +1436,7 @@ createFocusedField: ""
     // Search Mode Changes
     searchEnabled() {
       this.searchText = "";
+      this.hasUserEditedSearch = false;
       this.highlightedIndex = -1;
     },
 
@@ -1342,6 +1444,7 @@ createFocusedField: ""
     selectionType() {
       this.closeList();
       this.searchText = "";
+      this.hasUserEditedSearch = false;
     },
 
     // External Validation
@@ -1378,6 +1481,7 @@ createFocusedField: ""
         } else {
           this.selectedRecord = null;
           this.searchText = "";
+          this.hasUserEditedSearch = false;
 
           this.$emit("update:modelValue", null);
           this.$emit("clear");
@@ -1411,6 +1515,7 @@ createFocusedField: ""
         } else {
           this.selectedRecord = null;
           this.searchText = "";
+          this.hasUserEditedSearch = false;
           this.$emit("update:modelValue", null);
           this.$emit("clear");
         }
@@ -1519,7 +1624,24 @@ createFocusedField: ""
         value !== ""
       );
     },
+    getCardLink(field) {
+  if (!field.hrefKey) return null;
 
+  const url = this.getFieldValue(
+    this.selectedRecord,
+    field.hrefKey
+  );
+
+  if (!url) return null;
+
+  const value = String(url).trim();
+
+  if (/^https?:\/\//i.test(value)) {
+    return value;
+  }
+
+  return null;
+},
     syncSelectedRecord(value) {
       const record = this.dependentOptions.find(item => {
         return (
@@ -1533,6 +1655,7 @@ createFocusedField: ""
         this.searchText =
           this.getFieldValue(record, this.displayKey) ?? "";
 
+        this.hasUserEditedSearch = false;
         this.invalidSelection = false;
         return;
       }
@@ -1541,6 +1664,7 @@ createFocusedField: ""
       if (this.apiEnabled) {
         this.selectedRecord = null;
         this.searchText = "";
+        this.hasUserEditedSearch = false;
         this.invalidSelection = false;
         return;
       }
@@ -1548,6 +1672,7 @@ createFocusedField: ""
       // The selected ID is missing from the local options.
       this.selectedRecord = null;
       this.searchText = "";
+      this.hasUserEditedSearch = false;
       this.invalidSelection = true;
     },
 
@@ -1587,9 +1712,23 @@ createFocusedField: ""
 
     },
 
-    openList() {
-  if (this.isDisabled || this.readonly) {
-    return;
+openList() {
+  if (this.readonly || this.isDisabled) return;
+
+  if (
+    !this.isOpen &&
+    (
+      (
+        this.selectionType === "dropdown" &&
+        this.searchEnabled
+      ) ||
+      this.selectionType === "lookup"
+    )
+  ) {
+    this.searchText = "";
+    this.hasUserEditedSearch = false;
+    this.highlightedIndex = -1;
+    this.localVisibleCount = 0;
   }
 
   this.isOpen = true;
@@ -1602,7 +1741,6 @@ createFocusedField: ""
     this.$refs.searchInput?.focus();
   });
 },
-
     // Dropdown Arrow
     toggleList() {
 
@@ -1644,6 +1782,17 @@ createFocusedField: ""
 
     // SEARCH
     handleSearch() {
+    if (
+  this.selectionType === "lookup" ||
+  (
+    this.selectionType === "dropdown" &&
+    this.searchEnabled
+  )
+) {
+  this.isCardHidden = true;
+} else {
+  this.isCardHidden = !this.searchText.trim();
+}
 
       if (
         this.selectionType === "dropdown" &&
@@ -1652,9 +1801,25 @@ createFocusedField: ""
         return;
       }
 
+      this.hasUserEditedSearch = true;
       this.isOpen = true;
       this.highlightedIndex = -1;
       this.localVisibleCount = 0;
+      if (
+  this.selectionType === "lookup" &&
+  !this.searchText.trim()
+) {
+  this.isOpen = false;
+  this.highlightedIndex = -1;
+  this.isFocused = false;
+  this.isCardHidden = true;
+
+  this.$nextTick(() => {
+    this.validateField();
+  });
+
+  return;
+}
 
       if (
         this.selectionType === "lookup" &&
@@ -1683,6 +1848,7 @@ createFocusedField: ""
 
     // SECONDARY FIELDS
     visibleSecondaryFields(record) {
+      const fieldIndex=0;
       return this.secondaryFields.filter(key => {
         if (this.isStatusField(key)) {
           return (
@@ -1853,7 +2019,7 @@ getStatusStyle(value) {
       }
 
       this.selectedRecord = record;
-
+      this.isCardHidden = false;
       const selectedValue = this.getFieldValue(
         record,
         this.valueKey
@@ -1870,6 +2036,7 @@ getStatusStyle(value) {
 
       this.searchText =
         this.getFieldValue(record, this.displayKey) ?? "";
+      this.hasUserEditedSearch = false;
 
       this.isOpen = false;
       this.isFocused = false;
@@ -1886,7 +2053,8 @@ getStatusStyle(value) {
     clearSelection() {
       this.selectedRecord = null;
       this.searchText = "";
-
+      this.hasUserEditedSearch = false;
+      this.isCardHidden = true;
       this.apiOptions = [];
       this.apiCurrentPage = 0;
       this.apiTotalPages = 1;
@@ -1910,6 +2078,18 @@ getStatusStyle(value) {
       if (this.required) {
         this.validate();
       }
+
+      if (this.selectionType === "lookup") {
+  this.isOpen = false;
+  this.highlightedIndex = -1;
+  this.isFocused = false;
+  this.isCardHidden = true;
+
+  this.$nextTick(() => {
+    this.validateField();
+  });
+}
+
     },
 
     // CLOSE OPTIONS
@@ -1924,29 +2104,107 @@ getStatusStyle(value) {
             this.selectedRecord,
             this.displayKey
           ) ?? "";
+        this.hasUserEditedSearch = false;
       }
+    },
+
+    isPointerInDropdownGap(event, field, dropdown) {
+      if (!field || !dropdown) {
+        return false;
+      }
+
+      const fieldRect = field.getBoundingClientRect();
+      const dropdownRect = dropdown.getBoundingClientRect();
+      const gapStart = Math.min(fieldRect.bottom, dropdownRect.bottom);
+      const gapEnd = Math.max(fieldRect.top, dropdownRect.top);
+      const gapLeft = Math.max(fieldRect.left, dropdownRect.left);
+      const gapRight = Math.min(fieldRect.right, dropdownRect.right);
+
+      return (
+        gapEnd > gapStart &&
+        event.clientY >= gapStart &&
+        event.clientY <= gapEnd &&
+        event.clientX >= gapLeft &&
+        event.clientX <= gapRight
+      );
     },
 
     // OUTSIDE CLICK
     handleOutsideClick(event) {
-      if (!this.$el.contains(event.target)) {
+      let pointerInCreateGap = false;
 
-        this.isOpen = false;
-        this.highlightedIndex = -1;
-        this.isFocused = false;
+      if (this.createOpenSelectKey) {
+        const target = event.target instanceof Element
+          ? event.target
+          : event.target?.parentElement;
+        const selectField = target?.closest(
+          "[data-create-select-key]"
+        );
+        const openSelectField = Array.from(
+          this.$el.querySelectorAll("[data-create-select-key]")
+        ).find(element =>
+          element.getAttribute("data-create-select-key") ===
+          this.createOpenSelectKey
+        );
+        const createTrigger = openSelectField?.querySelector(
+          ".create-select-trigger"
+        );
+        const createDropdown = openSelectField?.querySelector(
+          ".create-options-container"
+        );
+        pointerInCreateGap = this.isPointerInDropdownGap(
+          event,
+          createTrigger,
+          createDropdown
+        );
 
-        if (this.selectedRecord) {
-          // Restore the selected record's display value.
-          this.searchText =
-            this.getFieldValue(
-              this.selectedRecord,
-              this.displayKey
-            ) ?? "";
-        } else {
-          // Clear unselected search text.
-          this.searchText = "";
+        if (
+          selectField?.getAttribute("data-create-select-key") !==
+            this.createOpenSelectKey &&
+          !pointerInCreateGap
+        ) {
+          this.closeCreateOptions();
         }
       }
+
+      const pointerInLookupGap = this.isPointerInDropdownGap(
+        event,
+        this.$el.querySelector(".selection-field"),
+        this.$el.querySelector(".options-container")
+      );
+
+      if (pointerInCreateGap || pointerInLookupGap) {
+        event.preventDefault();
+      }
+
+      if (
+  !this.$el.contains(event.target) &&
+  !pointerInLookupGap
+) {
+  if (
+    (
+      this.selectionType === "lookup" ||
+      (
+        this.selectionType === "dropdown" &&
+        this.searchEnabled
+      )
+    ) &&
+    this.selectedRecord
+  ) {
+    this.searchText =
+      this.getFieldValue(
+        this.selectedRecord,
+        this.displayKey
+      ) ?? "";
+
+    this.hasUserEditedSearch = false;
+    this.isCardHidden = false;
+  }
+
+  this.isOpen = false;
+  this.highlightedIndex = -1;
+  this.isFocused = false;
+}
     },
 
     // DISABLED OPTION
@@ -1993,6 +2251,10 @@ getStatusStyle(value) {
     updateDropdownPosition() {
       this.$nextTick(() => {
         if (!this.isOpen) {
+          if (this.createOpenSelectKey) {
+            this.updateCreateDropdownPosition();
+          }
+
           return;
         }
 
@@ -2002,49 +2264,53 @@ getStatusStyle(value) {
           return;
         }
 
-        const rect = field.getBoundingClientRect();
         const dropdown = this.$el.querySelector(".options-container");
-        const maxDropdownHeight = 220;
-        const viewportPadding = 8;
-        const gap = 4;
-        const spaceAbove = Math.max(
-          0,
-          rect.top - gap - viewportPadding
-        );
-        const spaceBelow = Math.max(
-          0,
-          window.innerHeight - rect.bottom - gap - viewportPadding
-        );
-        const contentHeight = dropdown
-          ? Math.min(dropdown.scrollHeight, maxDropdownHeight)
-          : maxDropdownHeight;
-        const fitsBelow = spaceBelow >= contentHeight;
-        const fitsAbove = spaceAbove >= contentHeight;
-        const openAbove =
-          !fitsBelow && (fitsAbove || spaceAbove > spaceBelow);
-        const availableHeight = openAbove ? spaceAbove : spaceBelow;
-        const maxHeight = Math.min(maxDropdownHeight, availableHeight);
+        const fieldRect = field.getBoundingClientRect();
         const dropdownHeight = dropdown
-          ? Math.min(contentHeight, maxHeight)
-          : maxHeight;
-        const width = Math.min(
-          rect.width,
-          window.innerWidth - viewportPadding * 2
-        );
-        const left = Math.min(
-          Math.max(viewportPadding, rect.left),
-          window.innerWidth - viewportPadding - width
-        );
-        const top = openAbove
-          ? rect.top - gap - dropdownHeight
-          : rect.bottom + gap;
+          ? dropdown.getBoundingClientRect().height
+          : 220;
+        const viewportPadding = 8;
+        const spaceAbove = fieldRect.top - viewportPadding;
+        const spaceBelow =
+          window.innerHeight - fieldRect.bottom - viewportPadding;
+        this.isOpenAbove =
+          spaceBelow < dropdownHeight && spaceAbove > spaceBelow;
 
-        this.dropdownStyle = {
-          top: `${top}px`,
-          left: `${left}px`,
-          width: `${width}px`,
-          maxHeight: `${maxHeight}px`
-        };
+        if (this.createOpenSelectKey) {
+          this.updateCreateDropdownPosition();
+        }
+      });
+    },
+
+    updateCreateDropdownPosition() {
+      this.$nextTick(() => {
+        if (!this.isCreateOpen || !this.createOpenSelectKey) {
+          return;
+        }
+
+        const field = Array.from(
+          this.$el.querySelectorAll("[data-create-select-key]")
+        ).find(element =>
+          element.getAttribute("data-create-select-key") ===
+          this.createOpenSelectKey
+        );
+        const trigger = field?.querySelector(".create-select-trigger");
+        const dropdown = field?.querySelector(
+          ".create-options-container"
+        );
+
+        if (!trigger || !dropdown) {
+          return;
+        }
+
+        const fieldRect = trigger.getBoundingClientRect();
+        const dropdownHeight = dropdown.getBoundingClientRect().height;
+        const viewportPadding = 8;
+        const spaceAbove = fieldRect.top - viewportPadding;
+        const spaceBelow =
+          window.innerHeight - fieldRect.bottom - viewportPadding;
+        this.createSelectOpenAbove =
+          spaceBelow < dropdownHeight && spaceAbove > spaceBelow;
       });
     },
 
@@ -2169,32 +2435,60 @@ getStatusStyle(value) {
     },
 
     // CARD FORMATTING
-    formatCardValue(field) {
+    isEmailCardField(field) {
+      return `${field.key ?? ""} ${field.label ?? ""}`
+        .toLowerCase()
+        .includes("email");
+    },
 
-      return this.formatFieldValue(
+    formatCardText(value, field) {
+      if (
+        typeof value !== "string" ||
+        !value ||
+        this.isEmailCardField(field)
+      ) {
+        return value;
+      }
+
+      const firstCharacterIndex = value.search(/\S/);
+
+      return firstCharacterIndex === -1
+        ? value
+        : value.slice(0, firstCharacterIndex) +
+            value[firstCharacterIndex].toUpperCase() +
+            value.slice(firstCharacterIndex + 1);
+    },
+
+    formatCardValue(field) {
+      const value = this.formatFieldValue(
         field.value,
         field
       ) || field.fallback || "Not available";
 
+      return this.formatCardText(value, field);
+
     },
+    isValidCardLink(url) {
+  if (!url) return false;
+
+  try {
+    const parsedUrl = new URL(url);
+    return ["http:", "https:"].includes(parsedUrl.protocol);
+  } catch {
+    return false;
+  }
+},
 
     // VALIDATION
     validate() {
-      if (this.required && !this.selectedRecord) {
-        this.showError = true;
+  if (this.required && !this.selectedRecord) {
+    this.showError = true;
+    return false;
+  }
 
-        this.openList();
-
-        this.$nextTick(() => {
-          this.$refs.searchInput?.focus();
-        });
-
-        return false;
-      }
-
-      this.showError = false;
-      return true;
-    },
+  this.showError = false;
+  return true;
+},
 
     handleBlur() {
 
@@ -2207,16 +2501,6 @@ getStatusStyle(value) {
         if (!this.$el.contains(document.activeElement)) {
 
           this.isFocused = false;
-
-          if (this.selectedRecord) {
-
-            this.searchText =
-              this.getFieldValue(
-                this.selectedRecord,
-                this.displayKey
-              ) ?? "";
-
-          }
 
           if (this.required && !this.selectedRecord) {
             this.showError = true;
@@ -2305,6 +2589,7 @@ getStatusStyle(value) {
       } else {
         this.selectedRecord = null;
         this.searchText = "";
+        this.hasUserEditedSearch = false;
       }
 
       this.$emit("clear");
@@ -2575,6 +2860,150 @@ getStatusStyle(value) {
       await this.fetchApiOptions(true);
     },
     // OPEN CREATE FORM
+hasCreateSelectValue(field) {
+  const value = this.createFormData[field.key];
+
+  return value !== null && value !== undefined && value !== "";
+},
+
+getCreateSelectLabel(field) {
+  if (!this.hasCreateSelectValue(field)) {
+    return field.label ? "" : (field.placeholder || "");
+  }
+
+  const selectedOption = (field.options || []).find(option =>
+    option.value === this.createFormData[field.key]
+  );
+
+  return selectedOption
+    ? selectedOption.label ?? selectedOption.name ?? selectedOption.value
+    : "";
+},
+isCreateOptionSelected(field, option) {
+  return this.createFormData[field.key] === option.value;
+},
+
+isCreateOptionDisabled(option) {
+  return Boolean(option.disabled);
+},
+
+openCreateOptions(field, openAtEnd = false) {
+  const options = field.options || [];
+  const availableIndices = options
+    .map((option, index) => ({ option, index }))
+    .filter(({ option }) => !this.isCreateOptionDisabled(option))
+    .map(({ index }) => index);
+  const selectedIndex = options.findIndex(option =>
+    this.isCreateOptionSelected(field, option) &&
+    !this.isCreateOptionDisabled(option)
+  );
+
+  this.createOpenSelectKey = field.key;
+  this.createFocusedField = field.key;
+  this.createHighlightedOptionIndex =
+    selectedIndex !== -1
+      ? selectedIndex
+      : openAtEnd
+        ? availableIndices[availableIndices.length - 1] ?? -1
+        : availableIndices[0] ?? -1;
+
+  this.updateCreateDropdownPosition();
+},
+
+toggleCreateOptions(field) {
+  if (this.createOpenSelectKey === field.key) {
+    this.closeCreateOptions();
+  } else {
+    this.openCreateOptions(field);
+  }
+},
+
+closeCreateOptions() {
+  this.createOpenSelectKey = "";
+  this.createHighlightedOptionIndex = -1;
+},
+
+moveCreateOption(field, direction) {
+  const availableIndices = (field.options || [])
+    .map((option, index) => ({ option, index }))
+    .filter(({ option }) => !this.isCreateOptionDisabled(option))
+    .map(({ index }) => index);
+
+  if (!availableIndices.length) {
+    this.createHighlightedOptionIndex = -1;
+    return;
+  }
+
+  const currentPosition = availableIndices.indexOf(
+    this.createHighlightedOptionIndex
+  );
+
+  const nextPosition = currentPosition === -1
+    ? direction > 0
+      ? 0
+      : availableIndices.length - 1
+    : (
+        currentPosition + direction + availableIndices.length
+      ) % availableIndices.length;
+
+  this.createHighlightedOptionIndex =
+    availableIndices[nextPosition];
+},
+
+handleCreateSelectKeydown(event, field) {
+  if (event.key === "ArrowDown" || event.key === "ArrowUp") {
+    event.preventDefault();
+
+    const direction = event.key === "ArrowDown" ? 1 : -1;
+
+    if (this.createOpenSelectKey !== field.key) {
+      this.openCreateOptions(field, direction < 0);
+    } else {
+      this.moveCreateOption(field, direction);
+    }
+
+    return;
+  }
+
+  if (event.key === "Enter" || event.key === " ") {
+    event.preventDefault();
+
+    if (this.createOpenSelectKey !== field.key) {
+      this.openCreateOptions(field);
+      return;
+    }
+
+    const option =
+      (field.options || [])[this.createHighlightedOptionIndex];
+
+    if (option) {
+      this.selectCreateOption(field, option);
+    }
+
+    return;
+  }
+
+  if (event.key === "Escape" && this.createOpenSelectKey === field.key) {
+    event.preventDefault();
+    this.closeCreateOptions();
+    return;
+  }
+
+  if (event.key === "Tab" && this.createOpenSelectKey === field.key) {
+    this.closeCreateOptions();
+  }
+},
+
+selectCreateOption(field, option) {
+  if (this.isCreateOptionDisabled(option)) {
+    return;
+  }
+
+  this.createFormData[field.key] = option.value;
+  this.createFocusedField = field.key;
+  this.closeCreateOptions();
+},
+
 openCreateForm() {
 
   if (
@@ -2597,6 +3026,7 @@ openCreateForm() {
 
   this.createFormError = "";
   this.createFocusedField = "";
+  this.closeCreateOptions();
   this.isCreateOpen = true;
 },
 
@@ -2611,6 +3041,7 @@ closeCreateForm() {
   this.isCreateOpen = false;
   this.createFormError = "";
   this.createFocusedField = "";
+  this.closeCreateOptions();
 },
 
 
@@ -2781,6 +3212,7 @@ async submitCreateForm() {
     }
 
     // Select the newly created record.
+    this.closeCreateOptions();
     this.isCreateOpen = false;
     this.selectRecord(createdRecord);
 
@@ -2798,6 +3230,15 @@ async submitCreateForm() {
 
   } finally {
     this.createFormLoading = false;
+  }
+},
+handleCreateFieldFocusOut(event, field) {
+  if (event.currentTarget.contains(event.relatedTarget)) {
+    return;
+  }
+
+  if (this.createFocusedField === field.key) {
+    this.createFocusedField = "";
   }
 }
 
@@ -2820,6 +3261,34 @@ async submitCreateForm() {
   font-family: inherit !important;   /* or: 'Inter', system-ui, sans-serif */
 }
 /* Selection Field */
+
+.selection-field-anchor {
+  position: relative;
+  width: 100%;
+}
+.input-wrapper {
+  position: relative;
+  display: flex;
+  align-items: center;
+  width: 100%;
+}
+
+.input-wrapper > .selection-field {
+  flex: 1 1 100%;
+  min-width: 0;
+}
+
+.info-icon {
+  position: absolute;
+  top: 50%;
+  left: calc(100% + 8px);
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  transform: translateY(-50%);
+  color: #8d8d8d;
+  cursor: pointer;
+}
 
 .selection-field {
   position: relative;
@@ -2865,9 +3334,13 @@ async submitCreateForm() {
   transition: all 0.2s ease;
 }
 
+.selection-field.has-search-icon .floating-label:not(.floated) {
+  left: 36px;
+}
+
 .floating-label.floated {
   top: 0;
-  left: 9px;
+  left: 6px;
   padding: 0 4px;
   font-size: 12px;
 }
@@ -2918,11 +3391,19 @@ async submitCreateForm() {
   background:rgb(255,255,255);
   outline: none;
   padding: 10px 0;
+  box-sizing: border-box;
   font-size: 14px;
   background: transparent;
 }
-.selection-field input::placeholder {
+.selection-field.readonly input {
+  cursor: default;
+  caret-color: transparent;
+}
+
+.hlx-select input::placeholder,
+.hlx-select textarea::placeholder {
   color: #a6a6a6;
+  font-family: inherit;
 }
 /* Icons */
 /* Icons */
@@ -2965,13 +3446,14 @@ async submitCreateForm() {
 }
 /* Options Container */
 .options-container {
-  position: fixed;
-  top: 0;
+  --options-gap: 12px;
+  position: absolute;
+  top: calc(100% + var(--options-gap));
   left: 0;
-  right: auto;
+  right: 0;
   z-index: 100;
 
-  width: 100%;
+  width: auto;
   max-height: 220px;
   overflow-y: auto;
   box-sizing: border-box;
@@ -2982,11 +3464,17 @@ async submitCreateForm() {
   box-shadow: 0px 2px 5px rgba(0, 0, 0, 0.4);
 }
 
+.options-container.options-above,
+.create-options-container.options-above {
+  top: auto;
+  bottom: calc(100% + var(--options-gap));
+}
+
 /* Option */
 .option-item {
   display: flex;
   align-items: flex-start;
-  gap: 9px;
+  gap: 13px;
   padding: 10px;
   cursor: pointer;
 }
@@ -3033,7 +3521,7 @@ async submitCreateForm() {
 .secondary-item {
   display: inline-flex;
   align-items: center;
-  gap: 5px;
+  gap: 2px;
 }
 
 
@@ -3050,7 +3538,7 @@ async submitCreateForm() {
 .option-item:hover .option-subtitle {
   color: #8d8d8d;
 }
-.option-icon:hover .option-icon{
+.option-item:hover .option-icon {
   color:black !important;
 }
 
@@ -3119,7 +3607,7 @@ async submitCreateForm() {
 .detail-item {
   display: flex;
   flex-direction: column;
-  gap: 8px;
+  gap: 6px;
   min-width: 0;
 }
 
@@ -3314,11 +3802,15 @@ async submitCreateForm() {
   padding: 20px;
 }
 
+.retry-icon{
+  font-size:16px;
+}
+
 .error-icon {
-  font-size: 27px;
+  font-size: 30px;
   line-height: 1;
   color: #FF5050;
-  margin-bottom: 16px;
+  margin-bottom: 9px;
 }
 .card-error-state .error-icon {
   font-size: 40px;
@@ -3332,19 +3824,21 @@ async submitCreateForm() {
 }
 
 .card-error-state p {
-  margin: 10px 0 18px;
+  margin-top: 10px;
+  margin-bottom:8px;
   color: #858585;
-  font-size: 14px;
+  font-size: 10px;
 }
 
 .card-retry-button {
   display: inline-flex;
   align-items: center;
   justify-content: center;
-  padding: 6px 10px;
+  padding: 0px 10px;
   border: none;
   background: transparent;
   color: #54bd95;
+  gap:3px;
   font-size: 14px;
   cursor: pointer;
 }
@@ -3416,6 +3910,7 @@ async submitCreateForm() {
   border-radius: 8px;
   background: white;
   box-shadow: 0 8px 30px rgba(0, 0, 0, 0.15);
+  font-family: inherit;
 }
 
 .create-modal-header {
@@ -3461,7 +3956,6 @@ async submitCreateForm() {
 }
 
 .create-field input,
-.create-field select,
 .create-field textarea {
   width: 100%;
   min-height: 42px;
@@ -3473,6 +3967,68 @@ async submitCreateForm() {
   font-family: inherit;
   font-size: 13px;
   box-sizing: border-box;
+}
+
+.create-select-trigger {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  width: 100%;
+  min-height: 38px;
+  padding: 0px 10px 8px;
+  border: none;
+  background: transparent;
+  color: #333;
+  font: inherit;
+  font-size: 13px;
+  text-align: left;
+  cursor: pointer;
+  box-sizing: border-box;
+}
+
+.create-select-trigger:focus-visible {
+  outline: none;
+}
+
+.create-select-placeholder {
+  color: #a6a6a6;
+}
+
+.create-select-arrow {
+  margin-left: 8px;
+  color: #777;
+  font-size: 12px;
+  transition: transform 0.2s ease;
+}
+
+.create-select-arrow.rotated {
+  transform: rotate(180deg);
+}
+
+.create-options-container {
+  --options-gap: 12px;
+  position: absolute;
+  top: calc(100% + var(--options-gap));
+  left: 0;
+  right: 0;
+  z-index: 10000;
+  overflow-y: auto;
+  box-sizing: border-box;
+  border-radius: 5px;
+  background: white;
+  box-shadow: 0 2px 5px rgba(0, 0, 0, 0.4);
+  font-family: inherit;
+}
+
+.create-options-container .option-item {
+  font-family: inherit;
+}
+
+.create-option-empty {
+  padding: 15px;
+  color: #888;
+  font-size: 12px;
+  text-align: center;
 }
 
 .create-field textarea {
@@ -3498,7 +4054,21 @@ async submitCreateForm() {
   top: 0;
   left: 8px;
   padding: 0 4px;
-  font-size: 11px;
+  font-size: 12px;
+}
+/* Focused state */
+.selection-field.focused .floating-label {
+  color: #16a34a;
+}
+
+/* Error state */
+.selection-field.field-error .floating-label {
+  color: #dc2626;
+}
+
+/* Disabled state */
+.selection-field.disabled .floating-label {
+  color: #999999;
 }
 
 .create-label-focused {
@@ -3554,6 +4124,25 @@ async submitCreateForm() {
 .selection-field:hover .clear-icon {
   opacity: 1;
   visibility: visible;
+}
+.create-field-focused .create-select-trigger {
+  border-color: var(--primary-color);
+  outline: none;
+}
+
+.create-field-focused .create-floating-label {
+  color: var(--primary-color);
+}
+.detail-link {
+  color: #0875c9;
+  text-decoration: underline;
+  cursor: pointer;
+  font-size: inherit;
+  overflow-wrap: anywhere;
+}
+
+.detail-link:hover {
+  color: #005a9e;
 }
 /* Responsive */
 
